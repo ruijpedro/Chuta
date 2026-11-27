@@ -8,7 +8,31 @@ android {
         applicationId 'com.rjp.chulaxuta'
         minSdk 23
         targetSdk 35
-        versionCode 158
-        versionName '1.58'
+        versionCode 160
+        versionName '1.60.0'
+    }
+
+    def keystorePath = providers.gradleProperty('chutaKeystorePath').orNull
+    def storePasswordValue = providers.gradleProperty('chutaStorePassword').orNull
+    def keyAliasValue = providers.gradleProperty('chutaKeyAlias').orNull
+    def keyPasswordValue = providers.gradleProperty('chutaKeyPassword').orNull
+
+    signingConfigs {
+        release {
+            if (keystorePath && storePasswordValue && keyAliasValue && keyPasswordValue) {
+                storeFile file(keystorePath)
+                storePassword storePasswordValue
+                keyAlias keyAliasValue
+                keyPassword keyPasswordValue
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (keystorePath && storePasswordValue && keyAliasValue && keyPasswordValue) {
+                signingConfig signingConfigs.release
+            }
+        }
     }
 }
