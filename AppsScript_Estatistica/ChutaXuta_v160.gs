@@ -55,6 +55,6 @@ function cx160UpdateGuest_(body, cycle) {
   const rows=sh.getDataRange().getDisplayValues();
   const i=rows.findIndex((r,index)=>index>0 && r[0]===cycle && norm_(r[1]).toLocaleLowerCase('pt-PT')===name.toLocaleLowerCase('pt-PT'));
   if (i<0) return null;
-  if (Object.prototype.hasOwnProperty.call(body,'presenca')) sh.getRange(i+1,4).setValue(norm_(body.presenca));
+  if (Object.prototype.hasOwnProperty.call(body,'presenca')) {const cell=sh.getRange(i+1,4),previous=cell.getValue();cell.setValue(norm_(body.presenca));cx162Stamp_(cycle,name,previous,body.presenca);}
   return {ok:true,jogador:name,game_key:cycle,pontual:true};
 }
