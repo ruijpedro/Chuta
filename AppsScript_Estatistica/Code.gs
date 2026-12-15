@@ -14,9 +14,24 @@ function ensureCycle_(cycle){
   if(!old)props.setProperty('CX_RESET_CYCLE',cycle);
   return {ok:true,cycle:cycle,reset:false};
 }
+// v1.60.2: registo independente por ciclo, sob o mesmo lock das presenças.
+function cx162Key_(cycle,name){return 'CX162|'+cycle+'|'+norm_(name).toLocaleLowerCase('pt-PT');}
+function cx162Confirmed_(v){return ['SIM','VOU','CONFIRMADO'].includes(norm_(v).toUpperCase());}
+function cx162Stamp_(cycle,name,previous,next){
+ const props=PropertiesService.getScriptProperties(),key=cx162Key_(cycle,name);
+ if(!cx162Confirmed_(next)){props.deleteProperty(key);return;}
+ if(cx162Confirmed_(previous))return; // nunca inventar hora de inscrições anteriores
+ const seqKey='CX162SEQ|'+cycle,seq=Number(props.getProperty(seqKey)||0)+1;
+ props.setProperty(seqKey,String(seq));
+ props.setProperty(key,JSON.stringify({at:new Date().toISOString(),seq:seq}));
+}
+function cx162Read_(cycle,name,status){
+ if(!cx162Confirmed_(status))return {};
+ try{const x=JSON.parse(PropertiesService.getScriptProperties().getProperty(cx162Key_(cycle,name))||'null');return x?{inscricao_em:x.at,inscricao_ordem:x.seq}:{};}catch(e){return {};}
+}
 function list_(cycle){
  const sh=sheet_(),last=sh.getLastRow(),data=[];
- if(last>HEADER_ROW){const vals=sh.getRange(HEADER_ROW+1,2,last-HEADER_ROW,4).getValues();vals.forEach(r=>{if(norm_(r[0]))data.push({jogador:norm_(r[0]),presenca:norm_(r[1]),pagamento:norm_(r[2]),estatistica:Number(r[3])||0});});}
+ if(last>HEADER_ROW){const vals=sh.getRange(HEADER_ROW+1,2,last-HEADER_ROW,4).getValues();vals.forEach(r=>{if(norm_(r[0]))data.push({jogador:norm_(r[0]),presenca:norm_(r[1]),pagamento:norm_(r[2]),estatistica:Number(r[3])||0,...cx162Read_(cycle,r[0],r[1])});});}
  return {ok:true,cycle:cycle,data:data};
 }
 
@@ -89,7 +104,7 @@ function doGet(e){
   if(action==='guests')return jsonp_({ok:true,game_key:game.game_key,data:cx160Guests_(game.game_key)},p.callback);
   if(action==='reset'||action==='ensure')return jsonp_({ok:true,game_key:game.game_key,cycle:game.game_key,reset:false},p.callback);
   const out=list_(game.game_key);
-  out.game_key=game.game_key;out.game_datetime=game.game_datetime;out.guests=cx160Guests_(game.game_key);
+  out.game_key=game.game_key;out.game_datetime=game.game_datetime;out.guests=cx160Guests_(game.game_key).map(g=>({...g,...cx162Read_(game.game_key,g.jogador,g.presenca)}));out.inscricao_api=162;
   return jsonp_(out,p.callback);
  }catch(err){return jsonp_({ok:false,error:String(err.message||err)},p.callback);}
  finally{lock.releaseLock();}
@@ -126,7 +141,7 @@ function doPost(e){
   const idx=names.findIndex(r=>norm_(r[0]).toLocaleLowerCase('pt-PT')===name.toLocaleLowerCase('pt-PT'));
   if(idx<0)return jsonp_({ok:false,error:'Jogador não encontrado'});
   const row=HEADER_ROW+1+idx;
-  if(Object.prototype.hasOwnProperty.call(body,'presenca'))sh.getRange(row,3).setValue(norm_(body.presenca));
+  if(Object.prototype.hasOwnProperty.call(body,'presenca')){const cell=sh.getRange(row,3),previous=cell.getValue();cell.setValue(norm_(body.presenca));cx162Stamp_(game.game_key,name,previous,body.presenca);}
   if(Object.prototype.hasOwnProperty.call(body,'pagamento'))sh.getRange(row,4).setValue(norm_(body.pagamento));
   const delta=Number(body.estatistica_delta||0),props=PropertiesService.getScriptProperties();
   const statKey='STAT|'+name.toLocaleLowerCase('pt-PT')+'|'+game.game_key;
