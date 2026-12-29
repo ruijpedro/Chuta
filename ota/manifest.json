@@ -1,8 +1,8 @@
 {
   "appId": "com.rjp.chulaxuta",
-  "version": "1.60.3",
+  "version": "1.60.4",
   "minNativeVersion": "1.59.0",
-  "url": "https://github.com/ruijpedro/Chuta/releases/download/ota-v1.60.3/chutaxuta-ota-v1.60.3.zip",
-  "checksum": "1049a5905fe74c4e69776e6bc1fef6c6bd23c3496e903df554a62ac86f3a5b3c",
+  "url": "https://github.com/ruijpedro/Chuta/releases/download/ota-v1.60.4/chutaxuta-ota-v1.60.4.zip",
+  "checksum": "9faf2444e22624ce192d272e6008f13eff088768e1a7d157db45f430253c4a65",
   "notes": "Atualização pública estável"
 }
