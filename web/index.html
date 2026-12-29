@@ -16,6 +16,7 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;background:radial-gradient(
 .title{font-size:31px;font-weight:900;letter-spacing:1px;text-transform:uppercase}
 .sub{color:var(--mut);font-size:12px;letter-spacing:2px;font-weight:800;margin-top:4px}
 .date{display:inline-block;margin-top:12px;background:rgba(255,210,31,.12);color:var(--gold);border:1px solid rgba(255,210,31,.25);padding:8px 14px;border-radius:999px;font-weight:900;font-size:13px}
+.date.cancelled{background:#ff3b4826;color:#ff9da4;border-color:#ff3b48}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(255,255,255,.07);padding:6px;border-radius:18px;margin:16px 0}
 .tab{border:0;border-radius:13px;padding:10px 4px;background:transparent;color:var(--mut);font-weight:900;font-size:11px}
 .tab.on{background:var(--gold);color:#121212}
@@ -85,9 +86,7 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;background:radial-gradient(
 <p class="hint" style="text-align:center;margin:8px 0 0;">Presenças partilhadas pelo Google Sheets · sincronização automática a cada 60 segundos</p>
 <div id="syncStatus" aria-live="polite" class="hint" style="text-align:center;margin:6px 0 0;">✓ Sincronizado</div>
     </div>
-    <div class="panel" style="padding:10px;">
-      
-    </div>
+    <div class="panel hide" id="cxCancellationBanner" role="status" style="text-align:center;border-color:#ff3b48;color:#ff9da4;font-weight:900">JOGO CANCELADO</div>
     <div class="panel">
       <div class="section-title">Convocatória</div>
       <div id="players"></div>
@@ -99,8 +98,8 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;background:radial-gradient(
     <div class="panel">
       <div class="section-title">Escolha automática</div>
       <p class="hint">Sorteia automaticamente só os jogadores confirmados. Até 10 jogadores faz 5v5. Com muitos jogadores cria 3 equipas automaticamente.</p>
-      <button class="mainbtn" onclick="drawTeams()">⚽ Sortear 2 Equipas</button>
-      <button class="mainbtn orange" onclick="drawThreeTeams()">🟢🔴🟡 Sortear 3 Equipas</button>
+      <button class="mainbtn" data-cx-game onclick="drawTeams()">⚽ Sortear 2 Equipas</button>
+      <button class="mainbtn orange" data-cx-game onclick="drawThreeTeams()">🟢🔴🟡 Sortear 3 Equipas</button>
       <button class="mainbtn dark" onclick="shareWhatsApp()">📲 Partilhar no WhatsApp</button>
     </div>
     <div class="teams" id="teamsBox"></div>
@@ -124,11 +123,17 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;background:radial-gradient(
 
   <div id="more" class="hide">
     <div class="panel">
+      <div class="section-title">Gestão do jogo</div>
+      <button class="mainbtn red" id="cxCancelBtn" onclick="cxChangeCancellation(true)" disabled>Cancelar jogo</button>
+      <button class="mainbtn green hide" id="cxReopenBtn" onclick="cxChangeCancellation(false)" disabled>Reabrir jogo</button>
+      <p class="hint" id="cxCancelHint">A verificar disponibilidade no servidor…</p>
+    </div>
+    <div class="panel">
       <div class="section-title">Data e hora do jogo</div>
       <p class="hint">Por defeito: terça-feira às 22:00. Alterações partilhadas quando o servidor estiver atualizado.</p>
       <input class="input" id="cxGameDateTime" type="datetime-local" aria-label="Data e hora do jogo" />
-      <button class="mainbtn blue" onclick="saveGameDateTime()">Guardar data e hora</button>
-      <button class="mainbtn" onclick="resetGameDateTime()">Repor terça-feira às 22:00</button>
+      <button class="mainbtn blue" data-cx-game onclick="saveGameDateTime()">Guardar data e hora</button>
+      <button class="mainbtn" data-cx-game onclick="resetGameDateTime()">Repor terça-feira às 22:00</button>
     </div>
     <div class="panel">
       <div class="section-title">Adicionar jogador</div><p class="hint">Ao plantel: jogador permanente. Ao jogo: convidado apenas para esta partida.</p>
@@ -138,18 +143,18 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;background:radial-gradient(
         <option value="jogo">Pagamento ao jogo</option>
         <option value="mes">Pagamento mensal</option>
       </select>
-      <button class="mainbtn" onclick="addPlayer()">Adicionar</button>
+      <button class="mainbtn" data-cx-game onclick="addPlayer()">Adicionar</button>
     </div>
     <div class="panel">
       <div class="section-title">Importar lista</div>
       <textarea class="textarea" id="bulk" placeholder="Um nome por linha"></textarea>
-      <button class="mainbtn blue" onclick="bulkAdd()">Importar jogadores</button>
+      <button class="mainbtn blue" data-cx-game onclick="bulkAdd()">Importar jogadores</button>
     </div>
     <div class="panel">
       <div class="section-title">Notificação do jogo</div>
       <p class="hint">Agenda uma notificação para a próxima terça-feira às 18:00, para lembrar a confirmação de presença.</p>
-      <button class="mainbtn" onclick="scheduleReminder()">🔔 Ativar notificação</button>
-      <button class="mainbtn red" onclick="resetApp()">Limpar dados e repor plantel</button>
+      <button class="mainbtn" data-cx-game onclick="scheduleReminder()">🔔 Ativar notificação</button>
+      <button class="mainbtn red" data-cx-game onclick="resetApp()">Limpar dados e repor plantel</button>
     </div>
   </div>
 
@@ -191,6 +196,34 @@ const basePlayers=[
 let players=JSON.parse(localStorage.getItem('cx_normal_players')||'null')||basePlayers.map((p,i)=>({id:Date.now()+i,name:p.name,type:p.type,status:'pendente'}));
 players=players.map(p=>({type:"jogo",estatistica:0,presencaContadaKey:'',...p}));
 let teams=JSON.parse(localStorage.getItem('cx_normal_teams')||'[]');
+let cxCancelledKey=localStorage.getItem('cx_cancelled_game')||'';
+let cxCancelSupported=false,cxCancelBusy=false,cxSyncSequence=0,cxLastAppliedSync=0;
+function cxIsCancelled(){return !!cxCancelledKey&&cxCancelledKey===String(localStorage.getItem('cx_game_key')||gameKeyAtual());}
+function cxGameGuard(){if(!cxIsCancelled())return false;toast('Jogo cancelado');return true;}
+function cxRenderGameControls(){
+ const cancelled=cxIsCancelled(),ready=cxCancelSupported&&!cxCancelBusy;
+ const banner=document.getElementById('cxCancellationBanner'),cancel=document.getElementById('cxCancelBtn'),reopen=document.getElementById('cxReopenBtn'),hint=document.getElementById('cxCancelHint');
+ banner.classList.toggle('hide',!cancelled);
+ cancel.classList.toggle('hide',cancelled);cancel.disabled=!ready;
+ reopen.classList.toggle('hide',!cancelled);reopen.disabled=!ready;
+ hint.textContent=!cxCancelSupported?'Cancelamento indisponível: é necessário atualizar o servidor.':cxCancelBusy?'A confirmar no servidor…':cancelled?'Jogo cancelado. Reabrir repõe as inscrições anteriores.':'Cancela a convocatória para todos os jogadores, sem apagar o histórico.';
+ document.querySelectorAll('button[data-cx-game]').forEach(b=>b.disabled=cancelled);
+ setDate();
+}
+async function cxChangeCancellation(cancelled){
+ if(cxCancelBusy||!cxCancelSupported)return toast('Cancelamento indisponível');
+ const key=String(localStorage.getItem('cx_game_key')||'');
+ if(!key)return toast('Sincroniza primeiro o jogo');
+ if(!confirm(cancelled?'Cancelar este jogo para todos os jogadores? A convocatória ficará a zero.':'Reabrir o jogo e repor as inscrições anteriores?'))return;
+ cxCancelBusy=true;cxRenderGameControls();
+ try{
+  await postChutaAction({action:cancelled?'cancel_game':'reopen_game',game_key:key});
+  await syncSheets();
+  if(!cxCancelSupported||String(localStorage.getItem('cx_game_key'))!==key||cxIsCancelled()!==cancelled)throw new Error('Estado não confirmado');
+  toast(cancelled?'Jogo cancelado para todos':'Jogo reaberto');
+ }catch(e){toast('Não foi possível confirmar a alteração. Atualiza o jogo.');}
+ finally{cxCancelBusy=false;cxRenderGameControls();}
+}
 
 function save(){localStorage.setItem('cx_normal_players',JSON.stringify(players));localStorage.setItem('cx_normal_teams',JSON.stringify(teams));}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1800)}
@@ -212,13 +245,13 @@ function formatDateTimeInput(d){
   const z=n=>String(n).padStart(2,'0');
   return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes());
 }
-function saveGameDateTime(){
+function saveGameDateTime(){if(cxGameGuard())return;
   const el=document.getElementById('cxGameDateTime'),v=el&&el.value;
   if(!v||isNaN(new Date(v).getTime()))return toast('Indica uma data e hora válidas');
   if(!confirm('Alterar a data e hora do jogo para todos os utilizadores?'))return;
   postChutaAction({action:'set_config',game_datetime:v}).then(()=>{localStorage.setItem('cx_game_datetime_override',v);setDate();render();toast('Data enviada; a confirmar sincronização');setTimeout(syncSheets,1800);}).catch(()=>toast('Sem ligação: alteração não enviada'));
 }
-function resetGameDateTime(){
+function resetGameDateTime(){if(cxGameGuard())return;
   const v=formatDateTimeInput(defaultNextTuesday());
   postChutaAction({action:'set_config',game_datetime:v}).then(()=>{localStorage.setItem('cx_game_datetime_override',v);setDate();render();toast('Horário enviado ao servidor');setTimeout(syncSheets,1800);}).catch(()=>toast('Sem ligação: alteração não enviada'));
 }
@@ -226,13 +259,13 @@ function setDate(){
   const d=nextTuesday();
   const texto=d.toLocaleDateString('pt-PT',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});
   const hora=d.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
-  document.getElementById('gameDate').textContent='⚽ Jogo · '+texto+' · '+hora;
+  const gameDate=document.getElementById('gameDate');gameDate.classList.toggle('cancelled',cxIsCancelled());gameDate.textContent=(cxIsCancelled()?'JOGO CANCELADO · ':'⚽ Jogo · ')+texto+' · '+hora;
   const field=document.getElementById('cxGameDateTime');
   if(field&&document.activeElement!==field)field.value=formatDateTimeInput(d);
 }
 function show(id){['pres','teams','stat','more','disc','rules'].forEach(x=>document.getElementById(x).classList.toggle('hide',x!==id));['tpres','tteams','tstat','tmore','tdisc','trules'].forEach(x=>document.getElementById(x).classList.remove('on'));document.getElementById('t'+id).classList.add('on');render();}
 
-function setStatus(id,status){
+function setStatus(id,status){if(cxGameGuard())return;
   const antigo=players.find(p=>p.id===id);
   if(!antigo){return;}
 
@@ -261,7 +294,7 @@ function toggleStatus(id,status){
   const novoEstado=jogador.status===status ? "pendente" : status;
   setStatus(id,novoEstado);
 }
-function setStatusComPopup(id,status){
+function setStatusComPopup(id,status){if(cxGameGuard())return;
   const jogador = players.find(p=>p.id===id);
   if(!jogador){return;}
 
@@ -303,8 +336,8 @@ function cx163Badge(p,i){
  const label=known?(unknown?'~'+(i+1):String(i+1)):'?';
  return '<span title="'+(unknown?'Ordem parcial: existem inscrições sem registo':'Ordem de inscrição')+'" style="display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;margin-right:8px;border-radius:8px;background:#198347;color:white;font-weight:800">'+label+'</span>';
 }
-function renderPlayers(){const box=document.getElementById('players');box.innerHTML='';cx162SortedPlayers().forEach((p,i)=>{const d=document.createElement('div');d.className='player';const cls=p.status==='confirmado'?'ok':p.status==='nao'?'no':'pend';const txt=p.status==='confirmado'?'Confirmado':p.status==='nao'?'Não vai':'Pendente';const typeTxt=p.type==='mes'?'Mensalidade':'Ao jogo';const typeCls=p.type==='mes'?'month':'game';const stat=Math.max(0,Number(p.estatistica||0));d.innerHTML=`<div><div class="pname">${cx163Badge(p,i)}${p.name}</div>${cx162Registration(p,i)}<span class="state ${cls}">${txt}</span><span class="tag ${typeCls}">${typeTxt}</span><span class="tag month">Presenças ${stat}</span></div><div class="btns"><button class="mini b-ok" onclick="setStatusComPopup(${p.id},'confirmado')">Confirmar</button><button class="mini b-p" onclick="setStatusComPopup(${p.id},'pendente')">?</button><button class="mini b-no" onclick="setStatusComPopup(${p.id},'nao')">Não</button></div>`;box.appendChild(d);});}
-function renderStats(){document.getElementById('cOk').textContent=players.filter(p=>p.status==='confirmado').length;document.getElementById('cPend').textContent=players.filter(p=>p.status==='pendente').length;document.getElementById('cNo').textContent=players.filter(p=>p.status==='nao').length;}
+function renderPlayers(){const box=document.getElementById('players');box.innerHTML='';if(cxIsCancelled()){box.innerHTML='<div class="empty">Inscrições encerradas · jogo cancelado</div>';return;}cx162SortedPlayers().forEach((p,i)=>{const d=document.createElement('div');d.className='player';const cls=p.status==='confirmado'?'ok':p.status==='nao'?'no':'pend';const txt=p.status==='confirmado'?'Confirmado':p.status==='nao'?'Não vai':'Pendente';const typeTxt=p.type==='mes'?'Mensalidade':'Ao jogo';const typeCls=p.type==='mes'?'month':'game';const stat=Math.max(0,Number(p.estatistica||0));d.innerHTML=`<div><div class="pname">${cx163Badge(p,i)}${p.name}</div>${cx162Registration(p,i)}<span class="state ${cls}">${txt}</span><span class="tag ${typeCls}">${typeTxt}</span><span class="tag month">Presenças ${stat}</span></div><div class="btns"><button class="mini b-ok" onclick="setStatusComPopup(${p.id},'confirmado')">Confirmar</button><button class="mini b-p" onclick="setStatusComPopup(${p.id},'pendente')">?</button><button class="mini b-no" onclick="setStatusComPopup(${p.id},'nao')">Não</button></div>`;box.appendChild(d);});}
+function renderStats(){if(cxIsCancelled()){['cOk','cPend','cNo'].forEach(id=>document.getElementById(id).textContent='0');return;}document.getElementById('cOk').textContent=players.filter(p=>p.status==='confirmado').length;document.getElementById('cPend').textContent=players.filter(p=>p.status==='pendente').length;document.getElementById('cNo').textContent=players.filter(p=>p.status==='nao').length;}
 function renderPresenceRanking(){const box=document.getElementById('presenceRanking');if(!box)return;const ranking=[...players].filter(p=>!p.pontual).sort((a,b)=>Number(b.estatistica||0)-Number(a.estatistica||0)||String(a.name).localeCompare(String(b.name),'pt'));const total=ranking.reduce((sum,p)=>sum+Math.max(0,Number(p.estatistica||0)),0);const max=ranking.length?Math.max(...ranking.map(p=>Math.max(0,Number(p.estatistica||0)))):0;const e1=document.getElementById('statTotal'),e2=document.getElementById('statPlayers'),e3=document.getElementById('statLeader');if(e1)e1.textContent=total;if(e2)e2.textContent=ranking.length;if(e3)e3.textContent=max;box.innerHTML=ranking.length?ranking.map((p,i)=>`<div class="player"><div><div class="pname">${i+1}. ${p.name}</div><span class="tag month">Presenças ${Math.max(0,Number(p.estatistica||0))}</span></div><div class="num" style="font-size:22px">${Math.max(0,Number(p.estatistica||0))}</div></div>`).join(''):'<div class="empty">Sem estatísticas</div>'; }
 const CX_COLORS={verde:{name:'Verde',emoji:'🟢',hex:'#20c65a'},vermelha:{name:'Vermelha',emoji:'🔴',hex:'#ff3b48'},amarela:{name:'Amarela',emoji:'🟡',hex:'#ffd21f'},azul:{name:'Azul',emoji:'🔵',hex:'#3c7cff'}};
 function cxTeamColors(){try{const a=JSON.parse(localStorage.getItem('cx_team_colors')||'[]');return [0,1,2,3].map((i)=>CX_COLORS[a[i]]?a[i]:['verde','vermelha','amarela','azul'][i]);}catch(e){return ['verde','vermelha','amarela','azul'];}}
@@ -312,6 +345,7 @@ function cxSetTeamColor(i,value){if(!CX_COLORS[value])return;const colors=cxTeam
 function renderTeams(){
   const box=document.getElementById('teamsBox'),controls=document.getElementById('teamColorControls'),colors=cxTeamColors();
   box.innerHTML='';controls.innerHTML='';
+  if(cxIsCancelled()){box.innerHTML='<div class="panel empty">Jogo cancelado · sem equipas</div>';return;}
   const count=teams.length||3;
   for(let i=0;i<count;i++){
     const line=document.createElement('div');line.style.cssText='display:flex;align-items:center;gap:12px;margin:9px 0;justify-content:space-between';
@@ -323,12 +357,12 @@ function renderTeams(){
   if(!teams.length){box.innerHTML='<div class="panel empty">Ainda não há equipas sorteadas</div>';return;}
   teams.forEach((t,i)=>{const color=CX_COLORS[colors[i]],div=document.createElement('div');div.className='team';div.style.background='linear-gradient(160deg,'+color.hex+'33,'+color.hex+'0d)';div.style.borderColor=color.hex;const h=document.createElement('h3');h.textContent=color.emoji+' '+color.name+' · '+t.length+' jog.';div.appendChild(h);t.forEach((p,k)=>{const row=document.createElement('div');row.className='member';row.textContent=(k+1)+'. '+p.name;div.appendChild(row);});box.appendChild(div);});
 }
-function render(){renderStats();renderPlayers();renderTeams();renderPresenceRanking();}
+function render(){renderStats();renderPlayers();renderTeams();renderPresenceRanking();cxRenderGameControls();}
 
 function shuffle(a){return a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
 function drawTeams(){drawTeamsNumber(2);}
 function drawThreeTeams(){drawTeamsNumber(3);}
-function drawTeamsNumber(nTeams){
+function drawTeamsNumber(nTeams){if(cxGameGuard())return;
   const c=players.filter(p=>p.status==='confirmado');
   if(c.length<4){toast('Confirma pelo menos 4 jogadores');return;}
   if(nTeams===3 && c.length<6){toast('Confirma pelo menos 6 jogadores para 3 equipas');return;}
@@ -344,7 +378,7 @@ function confirmAll(){toast('Função removida');}
 function postChutaAction(body){
   return fetch(SHEETS_API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
 }
-function addPlayer(){
+function addPlayer(){if(cxGameGuard())return;
   const name=document.getElementById('newName').value.trim(),type=document.getElementById('newType').value,scope=document.getElementById('newScope').value;
   if(!name)return toast('Escreve o nome');
   if(players.some(p=>String(p.name||'').trim().toLocaleLowerCase('pt-PT')===name.toLocaleLowerCase('pt-PT')))return toast('Jogador já existe');
@@ -352,8 +386,8 @@ function addPlayer(){
     .then(()=>{document.getElementById('newName').value='';toast('Pedido enviado; a confirmar no servidor');setTimeout(syncSheets,1800);})
     .catch(()=>toast('Não foi possível enviar o jogador'));
 }
-function bulkAdd(){const txt=document.getElementById('bulk').value.trim();if(!txt)return toast('Cola a lista');const arr=txt.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);arr.forEach((name,i)=>players.push({id:Date.now()+i,name,type:'jogo',status:'pendente',pontual:true,gameKey:String(gameKeyAtual())}));document.getElementById('bulk').value='';save();render();toast(arr.length+' jogadores importados');}
-function resetApp(){if(!confirm('Repor plantel inicial?'))return;players=basePlayers.map((p,i)=>({id:Date.now()+i,name:p.name,type:p.type,status:'pendente'}));teams=[];save();render();toast('Plantel reposto');}
+function bulkAdd(){if(cxGameGuard())return;const txt=document.getElementById('bulk').value.trim();if(!txt)return toast('Cola a lista');const arr=txt.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);arr.forEach((name,i)=>players.push({id:Date.now()+i,name,type:'jogo',status:'pendente',pontual:true,gameKey:String(gameKeyAtual())}));document.getElementById('bulk').value='';save();render();toast(arr.length+' jogadores importados');}
+function resetApp(){if(cxGameGuard())return;if(!confirm('Repor plantel inicial?'))return;players=basePlayers.map((p,i)=>({id:Date.now()+i,name:p.name,type:p.type,status:'pendente'}));teams=[];save();render();toast('Plantel reposto');}
 
 function abrirWhatsApp(txt){
   if(window.ChutaAndroid && window.ChutaAndroid.shareWhatsApp){
@@ -364,9 +398,9 @@ function abrirWhatsApp(txt){
 }
 
 
-function message(){const c=players.filter(p=>p.status==='confirmado');let msg='⚽ CHUTA XUTA - Convocatória\n';msg+='Confirmados: '+c.length+'\n\n';if(teams.length){const colors=cxTeamColors();teams.forEach((t,i)=>{const color=CX_COLORS[colors[i]];msg+=color.emoji+' '+color.name.toUpperCase()+'\n';msg+=t.map((p,k)=>(k+1)+'. '+p.name).join('\n')+'\n\n';});}else{msg+=c.map((p,i)=>(i+1)+'. '+p.name).join('\n');}return msg;}
+function message(){if(cxIsCancelled())return '⚽ CHUTA XUTA - JOGO CANCELADO\n'+document.getElementById('gameDate').textContent;const c=players.filter(p=>p.status==='confirmado');let msg='⚽ CHUTA XUTA - Convocatória\n';msg+='Confirmados: '+c.length+'\n\n';if(teams.length){const colors=cxTeamColors();teams.forEach((t,i)=>{const color=CX_COLORS[colors[i]];msg+=color.emoji+' '+color.name.toUpperCase()+'\n';msg+=t.map((p,k)=>(k+1)+'. '+p.name).join('\n')+'\n\n';});}else{msg+=c.map((p,i)=>(i+1)+'. '+p.name).join('\n');}return msg;}
 function shareWhatsApp(){abrirWhatsApp(message());}
-function scheduleReminder(){const d=nextTuesday();d.setHours(18,0,0,0);if(window.ChutaAndroid){window.ChutaAndroid.scheduleNotification(d.getTime(),'Chuta Xuta','Confirma a tua presença para o jogo de hoje.');toast('Notificação agendada');}else{toast('Notificação só disponível na app Android');}}
+function scheduleReminder(){if(cxGameGuard())return;const d=nextTuesday();d.setHours(18,0,0,0);if(window.ChutaAndroid){window.ChutaAndroid.scheduleNotification(d.getTime(),'Chuta Xuta','Confirma a tua presença para o jogo de hoje.');toast('Notificação agendada');}else{toast('Notificação só disponível na app Android');}}
 
 const SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbxibeWwySM09Om7klq6hmanqaYlz5IBUmBIkci9BkXMH_mnf7Ei1m4OXMnQWvUitg4V/exec";
 
@@ -416,6 +450,7 @@ function syncSheets(){
 }
 
 function carregarSheetsServidor(){
+  const sequence=++cxSyncSequence;
   return new Promise(function(resolve,reject){
     const callbackName="cxSync156_"+Date.now()+"_"+Math.floor(Math.random()*100000);
     let done=false;
@@ -428,6 +463,7 @@ function carregarSheetsServidor(){
     window[callbackName]=function(payload){
       if(done)return;
       try{
+        if(sequence<cxLastAppliedSync){done=true;cleanup();resolve(false);return;}
         if(!payload || payload.ok!==true || !Array.isArray(payload.data)) throw new Error('Resposta inválida do servidor');
         const serverKey=String(payload.game_key||'');
         const localKey=String(gameKeyAtual());
@@ -438,9 +474,17 @@ function carregarSheetsServidor(){
         const rows=payload.data.filter(r=>r && String(r.jogador||'').trim()!=='');
         if(!rows.length) throw new Error('Sem jogadores válidos');
 
+        const previousServerKey=localStorage.getItem('cx_game_key')||'';
+        cxCancelSupported=payload.cancel_api===1;
+        if(cxCancelSupported){
+          cxCancelledKey=payload.game_cancelled===true?serverKey:'';
+          if(cxCancelledKey)localStorage.setItem('cx_cancelled_game',cxCancelledKey);
+          else localStorage.removeItem('cx_cancelled_game');
+        }
+        if(cxCancelledKey===serverKey||previousServerKey!==serverKey)teams=[];
         const oldPlayers=Array.isArray(players)?players:[];
         // Os convidados pontuais pertencem apenas ao ciclo atual e não à folha permanente.
-        const convidados=oldPlayers.filter(p=>p && p.localPending===true && (p.pontual!==true || p.gameKey===effectiveKey));
+        const convidados=(cxCancelledKey===serverKey?[]:oldPlayers).filter(p=>p && p.localPending===true && (p.pontual!==true || p.gameKey===effectiveKey));
         players=rows.map(function(r,i){
           const nome=String(r.jogador||'').trim();
           const old=oldPlayers.find(p=>String((p&&p.name)||'').trim().toLowerCase()===nome.toLowerCase());
@@ -465,7 +509,7 @@ function carregarSheetsServidor(){
         localStorage.setItem('cx_game_key',serverKey);
         localStorage.removeItem('cx_reset_pending');
         localStorage.setItem('cx_client_version','1.56');
-        save(); render(); setDate();
+        cxLastAppliedSync=sequence;save(); render(); setDate();
         done=true; cleanup(); toast('Sincronizado: '+players.length); resolve(true);
       }catch(err){fail(err);}
     };
@@ -576,7 +620,7 @@ window.addEventListener('focus',setDate);
   }
   function updateVersion(){
     const el=document.getElementById("cxAppVersion");if(!el)return;
-    try{el.textContent="Versão: "+(window.ChutaBridge&&window.ChutaBridge.getAppVersion?window.ChutaBridge.getAppVersion():"WebApp");}catch(e){el.textContent="Versão: WebApp";}
+    try{el.textContent="Versão: "+(window.ChutaBridge&&window.ChutaBridge.getAppVersion?window.ChutaBridge.getAppVersion():"WebApp 1.60.4");}catch(e){el.textContent="Versão: WebApp 1.60.4";}
   }
   window.checkChutaAppUpdate=function(){
     if(window.ChutaBridge&&typeof window.ChutaBridge.checkAppUpdate==="function"){

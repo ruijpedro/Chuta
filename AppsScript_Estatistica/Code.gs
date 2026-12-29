@@ -29,6 +29,12 @@ function cx162Read_(cycle,name,status){
  if(!cx162Confirmed_(status))return {};
  try{const x=JSON.parse(PropertiesService.getScriptProperties().getProperty(cx162Key_(cycle,name))||'null');return x?{inscricao_em:x.at,inscricao_ordem:x.seq}:{};}catch(e){return {};}
 }
+function cx164Cancelled_(cycle){return PropertiesService.getScriptProperties().getProperty('CX164_CANCELLED|'+cycle)==='1';}
+function cx164SetCancelled_(cycle,cancelled){
+ const props=PropertiesService.getScriptProperties(),key='CX164_CANCELLED|'+cycle;
+ if(cancelled)props.setProperty(key,'1');else props.deleteProperty(key);
+ return {ok:true,game_key:cycle,game_cancelled:cancelled,cancel_api:1};
+}
 function list_(cycle){
  const sh=sheet_(),last=sh.getLastRow(),data=[];
  if(last>HEADER_ROW){const vals=sh.getRange(HEADER_ROW+1,2,last-HEADER_ROW,4).getValues();vals.forEach(r=>{if(norm_(r[0]))data.push({jogador:norm_(r[0]),presenca:norm_(r[1]),pagamento:norm_(r[2]),estatistica:Number(r[3])||0,...cx162Read_(cycle,r[0],r[1])});});}
@@ -100,11 +106,13 @@ function doGet(e){
  const lock=LockService.getScriptLock();lock.waitLock(15000);
  try{
   const game=updateWeeklyCycle_();
-  if(action==='config')return jsonp_({ok:true,game_key:game.game_key,game_datetime:game.game_datetime,default_weekday:2,default_time:'22:00'},p.callback);
-  if(action==='guests')return jsonp_({ok:true,game_key:game.game_key,data:cx160Guests_(game.game_key)},p.callback);
+  if(action==='config')return jsonp_({ok:true,game_key:game.game_key,game_datetime:game.game_datetime,default_weekday:2,default_time:'22:00',game_cancelled:cx164Cancelled_(game.game_key),cancel_api:1},p.callback);
+  if(action==='guests')return jsonp_({ok:true,game_key:game.game_key,data:cx164Cancelled_(game.game_key)?[]:cx160Guests_(game.game_key)},p.callback);
   if(action==='reset'||action==='ensure')return jsonp_({ok:true,game_key:game.game_key,cycle:game.game_key,reset:false},p.callback);
   const out=list_(game.game_key);
-  out.game_key=game.game_key;out.game_datetime=game.game_datetime;out.guests=cx160Guests_(game.game_key).map(g=>({...g,...cx162Read_(game.game_key,g.jogador,g.presenca)}));out.inscricao_api=162;
+  out.game_key=game.game_key;out.game_datetime=game.game_datetime;out.game_cancelled=cx164Cancelled_(game.game_key);out.cancel_api=1;
+  out.guests=out.game_cancelled?[]:cx160Guests_(game.game_key).map(g=>({...g,...cx162Read_(game.game_key,g.jogador,g.presenca)}));out.inscricao_api=162;
+  if(out.game_cancelled)out.data=out.data.map(r=>({...r,presenca:'',inscricao_em:'',inscricao_ordem:0}));
   return jsonp_(out,p.callback);
  }catch(err){return jsonp_({ok:false,error:String(err.message||err)},p.callback);}
  finally{lock.releaseLock();}
@@ -115,6 +123,12 @@ function doPost(e){
   const body=JSON.parse((e&&e.postData&&e.postData.contents)||'{}');
   const action=norm_(body.action).toLowerCase();
   const game=updateWeeklyCycle_();
+  if(action==='cancel_game'||action==='reopen_game'){
+   const requested=norm_(body.game_key||body.cycle);
+   if(requested!==game.game_key)return jsonp_({ok:false,error:'Ciclo diferente',game_key:game.game_key});
+   return jsonp_(cx164SetCancelled_(game.game_key,action==='cancel_game'));
+  }
+  if(cx164Cancelled_(game.game_key))return jsonp_({ok:false,error:'Jogo cancelado',game_key:game.game_key,game_cancelled:true,cancel_api:1});
   if(action==='set_config'){
    const value=norm_(body.game_datetime);
    if(value){
